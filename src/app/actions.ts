@@ -4,6 +4,7 @@ import {
   generatePresentationFromTopic, 
   type GeneratePresentationFromTopicInput 
 } from "@/ai/flows/generate-presentation-from-topic";
+import { generateImageFromDescription } from "@/ai/flows/generate-image-from-description";
 import type { Presentation } from "@/lib/types";
 
 export async function generatePresentationAction(input: GeneratePresentationFromTopicInput): Promise<{ success: boolean; data?: Presentation; error?: string }> {
@@ -13,27 +14,46 @@ export async function generatePresentationAction(input: GeneratePresentationFrom
       return { success: false, error: "The AI failed to generate any slides. Please try a different topic." };
     }
     
-    // Using placeholder images instead of generating them to avoid billing errors.
-    const slidesWithPlaceholders = presentationContent.slides.map((slide, index) => ({
-      ...slide,
-      imageUrl: `https://picsum.photos/seed/${index + Math.random()}/1280/720`,
-    }));
+    const slidesWithImages = await Promise.all(
+      presentationContent.slides.map(async (slide) => {
+        try {
+          const imageResult = await generateImageFromDescription({ description: slide.imageDescription });
+          return {
+            ...slide,
+            imageUrl: imageResult.imageUrl,
+          };
+        } catch (imageError) {
+           console.error("Error generating image for a slide:", imageError);
+           let errorMessage = "An unknown error occurred while generating an image.";
+           if (imageError instanceof Error) {
+             if (imageError.message.includes("BILLING")) {
+               errorMessage = "Could not generate images as this requires a billed account. Using placeholders instead.";
+             } else if (imageError.message.includes("SAFETY")) {
+                errorMessage = "An image could not be generated due to safety settings. Using a placeholder.";
+             } else {
+               errorMessage = imageError.message;
+             }
+           }
+          // In case of an error generating an image, use a placeholder and maybe log the specific slide error.
+          return {
+            ...slide,
+            imageUrl: `https://picsum.photos/seed/${Math.random()}/1280/720`,
+            // Optionally, you can add the error to the slide data to inform the user.
+            error: errorMessage
+          };
+        }
+      })
+    );
 
-    const presentation: Presentation = { slides: slidesWithPlaceholders };
+    const presentation: Presentation = { slides: slidesWithImages };
     return { success: true, data: presentation };
   } catch (error) {
     console.error("Error in generatePresentationAction:", error);
     let errorMessage = "An unknown error occurred while generating the presentation.";
     if (error instanceof Error) {
-      // Be more specific about the error if possible
-      if (error.message.includes("BILLING")) {
-         errorMessage = "Could not generate images as this requires a billed account. Using placeholders instead.";
-      } else {
         errorMessage = error.message;
-      }
     }
     
-    // In case of error, we can still try to return content without images
     return { success: false, error: `Failed to generate presentation: ${errorMessage}` };
   }
 }
