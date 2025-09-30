@@ -20,7 +20,9 @@ export type GeneratePresentationFromTopicInput = z.infer<
 const SlideSchema = z.object({
   title: z.string().describe('The title of the slide.'),
   content: z.string().describe('The content of the slide.'),
-  imageDescription: z.string().describe('A description of an image relevant to the slide.'),
+  imageDescription: z
+    .string()
+    .describe('A description of an image relevant to the slide.'),
 });
 
 const GeneratePresentationFromTopicOutputSchema = z.object({
@@ -60,7 +62,24 @@ const generatePresentationFromTopicFlow = ai.defineFlow(
     outputSchema: GeneratePresentationFromTopicOutputSchema,
   },
   async input => {
-    const {output} = await generateSlidesPrompt(input);
-    return output!;
+    let retries = 0;
+    const maxRetries = 3;
+
+    while (retries < maxRetries) {
+      try {
+        const {output} = await generateSlidesPrompt(input);
+        if (output && output.slides && output.slides.length > 0) {
+          return output;
+        }
+      } catch (error) {
+        console.error(`Attempt ${retries + 1} failed:`, error);
+        if (retries === maxRetries - 1) {
+          throw new Error('Failed to generate presentation after multiple attempts.');
+        }
+      }
+      retries++;
+    }
+    
+    throw new Error('Failed to generate a valid presentation response.');
   }
 );
