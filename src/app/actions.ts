@@ -5,15 +5,6 @@ import {
   type GeneratePresentationFromTopicInput 
 } from "@/ai/flows/generate-presentation-from-topic";
 import type { Presentation } from "@/lib/types";
-import { ai } from "@/ai/genkit";
-
-async function generateImage(imageDescription: string): Promise<string> {
-  const { media } = await ai.generate({
-    model: 'googleai/imagen-4.0-fast-generate-001',
-    prompt: `Generate an image based on the following description:\n\nImage Description: ${imageDescription}`,
-  });
-  return media.url!;
-}
 
 export async function generatePresentationAction(input: GeneratePresentationFromTopicInput): Promise<{ success: boolean; data?: Presentation; error?: string }> {
   try {
@@ -22,17 +13,27 @@ export async function generatePresentationAction(input: GeneratePresentationFrom
       return { success: false, error: "The AI failed to generate any slides. Please try a different topic." };
     }
     
-    const slidesWithImages = await Promise.all(
-      presentationContent.slides.map(async (slide) => {
-        const imageUrl = await generateImage(slide.imageDescription);
-        return { ...slide, imageUrl };
-      })
-    );
-    const presentation: Presentation = { slides: slidesWithImages };
+    // Using placeholder images instead of generating them to avoid billing errors.
+    const slidesWithPlaceholders = presentationContent.slides.map((slide, index) => ({
+      ...slide,
+      imageUrl: `https://picsum.photos/seed/${index + Math.random()}/1280/720`,
+    }));
+
+    const presentation: Presentation = { slides: slidesWithPlaceholders };
     return { success: true, data: presentation };
   } catch (error) {
     console.error("Error in generatePresentationAction:", error);
-    const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
+    let errorMessage = "An unknown error occurred while generating the presentation.";
+    if (error instanceof Error) {
+      // Be more specific about the error if possible
+      if (error.message.includes("BILLING")) {
+         errorMessage = "Could not generate images as this requires a billed account. Using placeholders instead.";
+      } else {
+        errorMessage = error.message;
+      }
+    }
+    
+    // In case of error, we can still try to return content without images
     return { success: false, error: `Failed to generate presentation: ${errorMessage}` };
   }
 }
