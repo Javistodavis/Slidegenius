@@ -48,7 +48,7 @@ const generateSlidesPrompt = ai.definePrompt({
 
   Generate a presentation with multiple slides. Each slide should have a title, content, and a description of an image relevant to the slide.
 
-  The image descriptions will be used to generate images for each slide.
+  The image descriptions will be used to generate images for each slide. Make them concise and descriptive, suitable for a text-to-image model.
   `,
 });
 
