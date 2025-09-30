@@ -8,12 +8,12 @@ type SlideCardProps = {
   seed: number;
 };
 
-export function SlideCard({ slide, layout, seed }: SlideCardProps) {
+export function SlideCard({ slide, layout }: SlideCardProps) {
   const image = (
     <div className="w-full md:w-1/2 flex-shrink-0">
       <div className="aspect-video relative bg-muted rounded-lg overflow-hidden">
         <Image
-          src={`https://picsum.photos/seed/${seed + 1}/800/450`}
+          src={slide.imageUrl ?? `https://picsum.photos/seed/${seed + 1}/800/450`}
           alt={slide.imageDescription}
           fill
           className="object-cover"

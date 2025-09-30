@@ -17,7 +17,7 @@ function PrintSlide({ slide, index }: { slide: Slide; index: number }) {
         </h2>
         <div className="my-6 md:my-10 relative w-full aspect-video max-w-3xl mx-auto rounded-lg shadow-xl overflow-hidden">
           <Image
-            src={`https://picsum.photos/seed/${index + 1}/1280/720`}
+            src={slide.imageUrl ?? `https://picsum.photos/seed/${index + 1}/1280/720`}
             alt={slide.imageDescription}
             width={1280}
             height={720}

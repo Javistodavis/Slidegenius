@@ -39,28 +39,6 @@ const imageSearchPrompt = ai.definePrompt({
   prompt: `Find a relevant image description based on the following slide content for a presentation about {{topic}}:\n\nSlide Content: {{slideContent}}\n\nImage Description: `,
 });
 
-const imageGenerationPrompt = ai.definePrompt({
-  name: 'imageGenerationPrompt',
-  input: z.object({
-    imageDescription: z.string().describe('A description of an image to generate.'),
-  }),
-  output: z.object({
-    imageUri: z.string().describe('The data URI of the generated image.'),
-  }),
-  prompt: `Generate an image based on the following description:\n\nImage Description: {{imageDescription}}`,
-});
-
-const incorporateImagePrompt = ai.definePrompt({
-  name: 'incorporateImagePrompt',
-  input: z.object({
-    slideContent: z.string().describe('The text content of the slide.'),
-    imageUri: z.string().describe('The data URI of the image to incorporate.'),
-  }),
-  output: z.object({
-    slideContentWithImage: z.string().describe('The slide content with the incorporated image.'),
-  }),
-  prompt: `Incorporate the following image into the slide content.  Return only the slide content with the image incorporated.  Do not return any other text.\n\nSlide Content: {{slideContent}}\nImage: {{media url=imageUri}}`,
-});
 
 const automaticallyIncorporateRelevantImagesFlow = ai.defineFlow(
   {
@@ -72,16 +50,15 @@ const automaticallyIncorporateRelevantImagesFlow = ai.defineFlow(
     const {output: imageSearchOutput} = await imageSearchPrompt(input);
     const imageDescription = imageSearchOutput!.imageDescription;
 
-    const {output: imageGenerationOutput} = await imageGenerationPrompt({imageDescription});
-    const imageUri = imageGenerationOutput!.imageUri;
-
-    const {output: incorporateImageOutput} = await incorporateImagePrompt({
-      slideContent: input.slideContent,
-      imageUri,
+    const {media} = await ai.generate({
+      model: 'googleai/imagen-4.0-fast-generate-001',
+      prompt: `Generate an image based on the following description:\n\nImage Description: ${imageDescription}`,
     });
+    
+    const imageUri = media.url!;
 
     return {
-      slideContentWithImage: incorporateImageOutput!.slideContentWithImage,
+      slideContentWithImage: input.slideContent, // Not modifying content for now
       imageUri,
     };
   }
