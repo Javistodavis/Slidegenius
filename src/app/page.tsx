@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -11,7 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { generatePresentationAction } from "@/app/actions";
+import { generatePresentationAction, regenerateImageAction } from "@/app/actions";
 import { useToast } from "@/hooks/use-toast";
 import type { Presentation } from "@/lib/types";
 import { CustomizationPanel } from "@/components/customization-panel";
@@ -42,6 +43,9 @@ export default function Home() {
 
     if (result.success && result.data) {
       setPresentation(result.data);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("presentationForPrint", JSON.stringify(result.data));
+      }
       toast({
         title: "Presentation Ready!",
         description: "Your presentation has been generated.",
@@ -56,8 +60,50 @@ export default function Home() {
     }
   };
 
+  const handleRegenerateImage = async (slideIndex: number) => {
+    if (!presentation) return;
+
+    const slide = presentation.slides[slideIndex];
+    if (!slide.imageDescription) {
+        toast({
+            variant: "destructive",
+            title: "Cannot Regenerate Image",
+            description: "There is no description to generate an image from.",
+        });
+        return;
+    }
+    
+    // Optimistic UI update can be done here if needed
+    
+    const result = await regenerateImageAction({ description: slide.imageDescription });
+
+    if (result.success && result.imageUrl) {
+        const newSlides = [...presentation.slides];
+        newSlides[slideIndex] = { ...newSlides[slideIndex], imageUrl: result.imageUrl };
+        const newPresentation = { ...presentation, slides: newSlides };
+        setPresentation(newPresentation);
+        if (typeof window !== "undefined") {
+            localStorage.setItem("presentationForPrint", JSON.stringify(newPresentation));
+        }
+        toast({
+            title: "Image Regenerated!",
+            description: "The slide image has been updated.",
+        });
+    } else {
+        toast({
+            variant: "destructive",
+            title: "Image Generation Failed",
+            description: result.error || "Could not regenerate the image. Please try again.",
+        });
+    }
+  };
+
+
   const startNewPresentation = () => {
     setPresentation(null);
+    if (typeof window !== "undefined") {
+        localStorage.removeItem("presentationForPrint");
+    }
   };
 
   return (
@@ -92,7 +138,7 @@ export default function Home() {
               </div>
             </div>
           ) : presentation ? (
-            <PresentationViewer presentation={presentation} layout={layout} />
+            <PresentationViewer presentation={presentation} layout={layout} onRegenerateImage={handleRegenerateImage} />
           ) : (
             <div className="flex items-center justify-center h-full">
               <Card className="w-full max-w-xl text-center shadow-lg">
@@ -121,3 +167,5 @@ export default function Home() {
     </div>
   );
 }
+
+    

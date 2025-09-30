@@ -1,3 +1,4 @@
+
 "use server";
 
 import { 
@@ -57,3 +58,28 @@ export async function generatePresentationAction(input: GeneratePresentationFrom
     return { success: false, error: `Failed to generate presentation: ${errorMessage}` };
   }
 }
+
+export async function regenerateImageAction({ description }: { description: string }): Promise<{ success: boolean; imageUrl?: string; error?: string }> {
+  try {
+    const imageResult = await generateImageFromDescription({ description });
+    if (imageResult.imageUrl) {
+      return { success: true, imageUrl: imageResult.imageUrl };
+    }
+    return { success: false, error: "Failed to get image URL from the generation service." };
+  } catch (error) {
+    console.error("Error in regenerateImageAction:", error);
+    let errorMessage = "An unknown error occurred while regenerating the image.";
+    if (error instanceof Error) {
+      if (error.message.includes("BILLING")) {
+        errorMessage = "Could not generate images as this requires a billed account.";
+      } else if (error.message.includes("SAFETY")) {
+        errorMessage = "An image could not be generated due to safety settings.";
+      } else {
+        errorMessage = error.message;
+      }
+    }
+    return { success: false, error: errorMessage };
+  }
+}
+
+    
