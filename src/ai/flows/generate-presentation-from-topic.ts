@@ -62,24 +62,19 @@ const generatePresentationFromTopicFlow = ai.defineFlow(
     outputSchema: GeneratePresentationFromTopicOutputSchema,
   },
   async input => {
-    let retries = 0;
-    const maxRetries = 3;
-
-    while (retries < maxRetries) {
+    let lastError: Error | null = null;
+    for (let i = 0; i < 3; i++) {
       try {
         const {output} = await generateSlidesPrompt(input);
         if (output && output.slides && output.slides.length > 0) {
           return output;
         }
-      } catch (error) {
-        console.error(`Attempt ${retries + 1} failed:`, error);
-        if (retries === maxRetries - 1) {
-          throw new Error('Failed to generate presentation after multiple attempts.');
-        }
+        lastError = new Error('The AI returned an empty or invalid slide structure.');
+      } catch (e) {
+        lastError = e instanceof Error ? e : new Error(String(e));
+        console.error(`Attempt ${i + 1} failed:`, lastError);
       }
-      retries++;
     }
-    
-    throw new Error('Failed to generate a valid presentation response.');
+    throw new Error(`Failed to generate presentation after multiple attempts. Last error: ${lastError?.message || 'Unknown error'}`);
   }
 );
